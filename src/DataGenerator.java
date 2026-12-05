@@ -17,12 +17,12 @@ import java.util.stream.Stream;
  * Layout: {dataset}{file:02d}-Rec{rec:03d}, Name{rec:03d}, address{rec:03d}, {RandomV:04d}...
  * RandomV is random in 1..5000 and "..." is the record separator.
  *
- * Output: Datasets/GeneratedDataset-X/X{fileId}.txt  (dataset X = A, B, C, ...)
+ * Output: Dataset/GeneratedDataset-X/X{fileId}.txt  (dataset X = A, B, C, ...)
  * Every dataset gets the same number of files and records per file.
  */
 public class DataGenerator {
 
-    public static final String DATASETS_ROOT = "Datasets";
+    public static final String DATASETS_ROOT = "Dataset";
     public static final String FOLDER_PREFIX = "GeneratedDataset-";
     public static final int RECORD_SIZE = 40;
     public static final int MAX_RANDOM_V = 5000;
@@ -72,7 +72,7 @@ public class DataGenerator {
         return record;
     }
 
-    /** Names (A, B, ...) of the datasets found under the Datasets folder, sorted. */
+    /** Names (A, B, ...) of the datasets found under the Dataset folder, sorted. */
     public static List<String> listDatasets() {
         List<String> names = new ArrayList<>();
         Path root = Paths.get(DATASETS_ROOT);
@@ -92,7 +92,7 @@ public class DataGenerator {
         return names;
     }
 
-    /** Path prefix for a dataset: "A" -> Datasets/GeneratedDataset-A/A (file i = prefix + i + ".txt"). */
+    /** Path prefix for a dataset: "A" -> Dataset/GeneratedDataset-A/A (file i = prefix + i + ".txt"). */
     public static String pathPrefix(String datasetName) {
         return DATASETS_ROOT + "/" + FOLDER_PREFIX + datasetName + "/" + datasetName;
     }
