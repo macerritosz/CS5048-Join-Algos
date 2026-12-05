@@ -72,11 +72,15 @@ public class IndexManager extends DatabaseManager {
         boolean indexOnA = indexedPrefix.equals(db.datasetAPath);
         String outerPrefix = indexOnA ? db.datasetBPath : db.datasetAPath;
         long matches = 0;
+        long lookups = 0;
 
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(INDEX_JOIN_OUTPUT))) {
             for (int fileId = 1; fileId <= db.totalFiles; fileId++) {
                 for (String outer : readRecords(outerPrefix + fileId + ".txt", db.recordsPerFile)) {
 
+                    // One hash-index lookup replaces scanning the other dataset
+                    lookups++;
+                    
                     List<String> inner = hashIndex.get(extractRandomV(outer));
                     if (inner == null) continue;
 
@@ -96,7 +100,11 @@ public class IndexManager extends DatabaseManager {
         long endTime = System.currentTimeMillis();
         System.out.println("\nIndex Nested Loop Join Results (hash index on "
                 + (indexOnA ? "A" : "B") + "):");
+        lastComparisons = lookups;
+        db.lastComparisons = lookups;
+
         System.out.println("Matches: " + matches + " (written to " + INDEX_JOIN_OUTPUT + ")");
+        System.out.println("Comparisons (hash index lookups, 1 per outer record): " + lookups);
         System.out.println("Execution Time: " + (endTime - startTime) + " ms");
     }
 
@@ -120,13 +128,20 @@ public class IndexManager extends DatabaseManager {
         long[] atMost = new long[MAX_KEY + 1];
         long running = 0;
         for (int key = 0; key <= MAX_KEY; key++) {
+            
             if (arrayIndex[key] != null) running += arrayIndex[key].size();
             atMost[key] = running;
         }
 
+        long slotsScanned = MAX_KEY + 1;
+        long lookups = 0;
+
         long count = 0;
         for (int fileId = 1; fileId <= db.totalFiles; fileId++) {
             for (String outer : readRecords(outerPrefix + fileId + ".txt", db.recordsPerFile)) {
+                
+                lookups++;
+                
                 int v = extractRandomV(outer);
                 if (indexOnA) {
                     count += indexedRecordCount - atMost[v];
@@ -139,7 +154,12 @@ public class IndexManager extends DatabaseManager {
         long endTime = System.currentTimeMillis();
         System.out.println("\nIndex Nested Loop Join Results (array index on "
                 + (indexOnA ? "A" : "B") + "):");
+        lastComparisons = slotsScanned + lookups;
+        db.lastComparisons = lastComparisons;
+
         System.out.println("Count: " + count);
+        System.out.println("Comparisons (" + slotsScanned + " index slots scanned + "
+                + lookups + " lookups): " + lastComparisons);
         System.out.println("Execution Time: " + (endTime - startTime) + " ms");
     }
 
@@ -149,6 +169,7 @@ public class IndexManager extends DatabaseManager {
         try (FileInputStream in = new FileInputStream(filePath)) {
             byte[] recordBytes = new byte[RECORD_SIZE];
             int bytesRead;
+            
             while ((bytesRead = in.read(recordBytes, 0, RECORD_SIZE)) != -1) {
                 if (bytesRead != RECORD_SIZE)
                     throw new IOException("Could not read full " + RECORD_SIZE + "-byte record in " + filePath);

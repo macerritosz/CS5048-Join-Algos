@@ -22,6 +22,9 @@ public class DatabaseManager {
     public String datasetBPath = "Dataset/GeneratedDataset-B/B";
     private static final String HASH_JOIN_OUTPUT = "HashJoinOutput.txt";
 
+    // Number of RandomV comparisons made by the most recent join (for performance tests)
+    public long lastComparisons = 0;
+
     //HashTable as list of strings
     // 50 buckets
     private List<String>[] hashTable;
@@ -95,6 +98,7 @@ public class DatabaseManager {
     public void executeHashJoin() {
 
         long startTime = System.currentTimeMillis();
+        lastComparisons = 0;
 
         // Step 1:
         // Build hash table on Dataset-A
@@ -106,7 +110,8 @@ public class DatabaseManager {
 
         long endTime = System.currentTimeMillis();
 
-        System.out.println("\nExecution Time: "
+        System.out.println("\nComparisons (A.RandomV = B.RandomV checks): " + lastComparisons);
+        System.out.println("Execution Time: "
                 + (endTime - startTime)
                 + " ms");
     }
@@ -203,6 +208,8 @@ public class DatabaseManager {
 
                             int aRandomV = extractRandomV(aRecord);
 
+                            lastComparisons++;
+
                             // Join condition:
                             // A.RandomV = B.RandomV
                             if (aRandomV == bRandomV) {
@@ -254,6 +261,7 @@ public class DatabaseManager {
         long startTime = System.currentTimeMillis();
 
         long count = 0;
+        long comparisons = 0;
 
         // loop through A dataset
         for (int aFileId = 1; aFileId <= totalFiles; aFileId++) {
@@ -294,6 +302,7 @@ public class DatabaseManager {
                         int bRandomV = extractRandomV(bRecord);
 
                         // Compare with every record currently in memory
+                        comparisons += aFileRecords.size();
                         for (Integer aRandomV : aFileRecords) {
                             if (aRandomV > bRandomV) {
                                 count++;
@@ -310,7 +319,10 @@ public class DatabaseManager {
         long endTime = System.currentTimeMillis();
 
         System.out.println("\nNested Loop Join Results:");
+        lastComparisons = comparisons;
+
         System.out.println("Count: " + count);
+        System.out.println("Comparisons (A.RandomV > B.RandomV checks): " + comparisons);
         System.out.println("Execution Time: "
                 + (endTime - startTime)
                 + " ms");
