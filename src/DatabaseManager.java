@@ -3,20 +3,23 @@ import java.io.FileInputStream;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 
 public class DatabaseManager {
 
    //Dataset information
-    private final int TOTAL_FILES = 99;
-    private final int RECORD_SIZE = 40;
-    private final int RECORDS_PER_FILE = 100;
-    private final int TOTAL_BUCKETS = 50;
-
+    // Dataset layout; set by configureDatasets/detectLayout (defaults match the original spec)
+    public int totalFiles = 99;
+    public static final int RECORD_SIZE = 40;
+    public int recordsPerFile = 100;
+    public final int TOTAL_BUCKETS = 50;
+    
     // Dataset-A&B paths and output
-    private static final String DATASET_A_PATH = "GeneratedDataset-A/A";
-    private static final String DATASET_B_PATH = "GeneratedDataset-B/B";
+    public String datasetAPath = "Dataset/GeneratedDataset-A/A";
+    public String datasetBPath = "Dataset/GeneratedDataset-B/B";
     private static final String HASH_JOIN_OUTPUT = "HashJoinOutput.txt";
 
     //HashTable as list of strings
@@ -29,6 +32,57 @@ public class DatabaseManager {
         for (int i = 0; i < TOTAL_BUCKETS; i++) {
             hashTable[i] = new ArrayList<>();
         }
+    }
+
+    public DatabaseManager(DatabaseManager other) {
+
+        this.hashTable = other.hashTable;
+        this.totalFiles = other.totalFiles;
+        this.recordsPerFile = other.recordsPerFile;
+        this.datasetAPath = other.datasetAPath;
+        this.datasetBPath = other.datasetBPath;
+    }
+
+    /**
+     * Counts the files (prefix1.txt, prefix2.txt, ...) of a dataset and the records in each.
+     *
+     * @return {totalFiles, recordsPerFile}, or {0, 0} if the dataset has no files
+     */
+    public static int[] detectLayout(String pathPrefix) {
+        int files = 0;
+        while (Files.exists(Paths.get(pathPrefix + (files + 1) + ".txt"))) {
+            files++;
+        }
+        if (files == 0) {
+            return new int[] {0, 0};
+        }
+        try {
+            long size = Files.size(Paths.get(pathPrefix + "1.txt"));
+            return new int[] {files, (int) (size / RECORD_SIZE)};
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Selects the two datasets to join and adopts their layout.
+     * Both must have the same number of files and records per file.
+     */
+    public void configureDatasets(String pathPrefixA, String pathPrefixB) {
+        int[] a = detectLayout(pathPrefixA);
+        int[] b = detectLayout(pathPrefixB);
+        if (a[0] == 0 || b[0] == 0) {
+            throw new IllegalArgumentException("A selected dataset has no files.");
+        }
+        if (a[0] != b[0] || a[1] != b[1]) {
+            throw new IllegalArgumentException("Datasets differ in layout: "
+                    + a[0] + " files x " + a[1] + " records vs "
+                    + b[0] + " files x " + b[1] + " records.");
+        }
+        this.datasetAPath = pathPrefixA;
+        this.datasetBPath = pathPrefixB;
+        this.totalFiles = a[0];
+        this.recordsPerFile = a[1];
     }
 
     /**
@@ -61,15 +115,19 @@ public class DatabaseManager {
      * Builds hash table using GeneratedDataset-A
      */
     private void buildHashTableOnA() {
+        // Start fresh so repeated runs or a new dataset selection don't keep stale records
+        for (List<String> bucket : hashTable) {
+            bucket.clear();
+        }
 
-        for (int fileId = 1; fileId <= TOTAL_FILES; fileId++) {
+        for (int fileId = 1; fileId <= totalFiles; fileId++) {
 
-            String filePath = DATASET_A_PATH + fileId + ".txt";
+            String filePath = datasetAPath + fileId + ".txt";
 
             try (FileInputStream fileInput = new FileInputStream(filePath)) {
                 int totalBytesRead = 0;
 
-                while (totalBytesRead < RECORD_SIZE * RECORDS_PER_FILE) {
+                while (totalBytesRead < RECORD_SIZE * recordsPerFile) {
                     byte[] recordBytes = new byte[RECORD_SIZE];
 
                     int bytesRead = fileInput.read(recordBytes, 0, RECORD_SIZE);
@@ -109,15 +167,15 @@ public class DatabaseManager {
 
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(HASH_JOIN_OUTPUT))) {
 
-            for (int fileId = 1; fileId <= TOTAL_FILES; fileId++) {
+            for (int fileId = 1; fileId <= totalFiles; fileId++) {
 
-                String filePath = DATASET_B_PATH + fileId + ".txt";
+                String filePath = datasetBPath + fileId + ".txt";
 
                 try (FileInputStream fileInput = new FileInputStream(filePath)) {
                     int totalBytesRead = 0;
                     int outputLen = 0;
 
-                    while (totalBytesRead < RECORD_SIZE * RECORDS_PER_FILE) {
+                    while (totalBytesRead < RECORD_SIZE * recordsPerFile) {
 
                         byte[] recordBytes = new byte[RECORD_SIZE];
 
@@ -163,7 +221,6 @@ public class DatabaseManager {
 
                                 outputLen++;
 
-                                System.out.println(output);
 
                                 // Write to external file
                                 writer.write(output);
@@ -185,6 +242,7 @@ public class DatabaseManager {
     }
 
     /**
+
      * Executes:
      *
      * SELECT count(*)
@@ -198,24 +256,24 @@ public class DatabaseManager {
         long count = 0;
 
         // loop through A dataset
-        for (int aFileId = 1; aFileId <= TOTAL_FILES; aFileId++) {
+        for (int aFileId = 1; aFileId <= totalFiles; aFileId++) {
 
             // Memory can only hold ONE file at a time
             List<Integer> aFileRecords = loadFileIntoMemory(
-                    DATASET_A_PATH + aFileId + ".txt"
+                    datasetAPath + aFileId + ".txt"
             );
 
             //Scan all of B Data
-            for (int bFileId = 1; bFileId <= TOTAL_FILES; bFileId++) {
+            for (int bFileId = 1; bFileId <= totalFiles; bFileId++) {
 
-                String bFilePath = DATASET_B_PATH + bFileId + ".txt";
+                String bFilePath = datasetBPath + bFileId + ".txt";
 
                 try (FileInputStream fileInput = new FileInputStream(bFilePath)) {
 
                     int totalBytesRead = 0;
 
                     while (totalBytesRead <
-                            RECORD_SIZE * RECORDS_PER_FILE) {
+                            RECORD_SIZE * recordsPerFile) {
 
                         byte[] recordBytes = new byte[RECORD_SIZE];
 
@@ -270,7 +328,7 @@ public class DatabaseManager {
 
             int totalBytesRead = 0;
 
-            while (totalBytesRead < RECORD_SIZE * RECORDS_PER_FILE) {
+            while (totalBytesRead < RECORD_SIZE * recordsPerFile) {
                 byte[] recordBytes = new byte[RECORD_SIZE];
 
                 int bytesRead = fileInput.read(recordBytes, 0, RECORD_SIZE);
@@ -312,7 +370,7 @@ public class DatabaseManager {
      * Format:
      * Ai-Recj, Namej, addressj, RandomV...
      */
-    private int extractRandomV(String record) {
+    protected int extractRandomV(String record) {
 
         String[] parts = record.split(",");
 
