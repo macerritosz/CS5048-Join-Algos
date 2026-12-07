@@ -1,8 +1,9 @@
 Specification on Dataset: 
 
 Generate 40-byte records with the structure B01-Rec001, Name001, address001, 0307...
-where the ... is a seperator between records and the number at the end is randomly generated 
-up to 5000
+where the ... is a seperator between records and the number at the end is randomly generated
+from 1 through a configurable maximum (1-5000; default 5000).
+Records remain 40 bytes even when file numbers use more than two digits.
 For Dataset generate the same number of records of file for easier processing
 Same number of files per dataset
 
@@ -30,14 +31,18 @@ The program opens a numbered menu. Type the number and press Enter.
 Typical path:
 1. (Optional) Option 2 - Generate data. You are asked for:
      - Number of datasets (1-26)
-     - Files per dataset (1-99)
+     - Files per dataset (1-1000)
      - Records per file (1-999)
+     - Maximum RandomV (1-5000; each generated value is from 1 through this maximum)
    Datasets are named by letter starting at A, written to
      Dataset/GeneratedDataset-A/A1.txt, A2.txt, ...
      Dataset/GeneratedDataset-B/B1.txt, ...
-   Each record is 40 bytes, e.g. A01-Rec001, Name001, address001, 0307...
-   WARNING: generation always starts at A and OVERWRITES existing files with
-   the same names (e.g. asking for 2 datasets rewrites A and B).
+   Each record is 40 bytes, e.g. A01-Rec001,Name001,address001,0307...
+   WARNING: generation clears every GeneratedDataset-* folder under Dataset/
+   before writing the new datasets. For example, generating 1 dataset after
+   generating 2 removes the old B dataset, and generating fewer files removes
+   leftover higher-numbered files. Other folders and files under Dataset/ are
+   left untouched.
    Skip this step to use the datasets already in Dataset/.
 
 2. Option 3 - Select two datasets to join.

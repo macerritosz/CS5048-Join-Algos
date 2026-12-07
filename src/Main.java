@@ -70,9 +70,12 @@ public class Main {
         if (files == -1) return false;
         int records = readInt(scanner, "Records per file", 1, DataGenerator.MAX_RECORDS);
         if (records == -1) return false;
+        int maxRandomV = readInt(scanner, "Maximum RandomV (values will be 1 through this number)",
+                1, DataGenerator.MAX_RANDOM_V);
+        if (maxRandomV == -1) return false;
 
         try {
-            new DataGenerator().generate(datasets, files, records);
+            new DataGenerator().generate(datasets, files, records, maxRandomV);
             System.out.println("Data generation complete.");
         } catch (IOException e) {
             e.printStackTrace();
