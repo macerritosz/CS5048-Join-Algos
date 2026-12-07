@@ -154,6 +154,8 @@ public class Main {
 
     private static final String EQUALITY_QUERY =
             "SELECT A.Col1, A.Col2, B.Col1, B.Col2 FROM A, B WHERE A.RandomV = B.RandomV";
+    private static final String SORT_MERGE_QUERY =
+            "SELECT A.Col1, A.Col2, B.Col1, B.Col2 FROM A, B WHERE A.RandomV = B.RandomV USING SORT-MERGE JOIN";
     private static final String GREATER_THAN_QUERY =
             "SELECT count(*) FROM A, B WHERE A.RandomV > B.RandomV";
 
@@ -164,6 +166,7 @@ public class Main {
         System.out.println("Program is ready and waiting for SQL command.");
         System.out.println("Supported queries:");
         System.out.println("  " + EQUALITY_QUERY);
+        System.out.println("  " + SORT_MERGE_QUERY);
         System.out.println("  " + GREATER_THAN_QUERY);
         if (usableIndex != null) {
             System.out.println("Index available on " + usableIndex.indexedPrefix
@@ -191,7 +194,10 @@ public class Main {
             }
 
             try {
-                if (command.equalsIgnoreCase(EQUALITY_QUERY)) {
+                if (command.equalsIgnoreCase(SORT_MERGE_QUERY)) {
+                    System.out.println("\nExecuting Sort-Merge Join:\n");
+                    new SortMergeJoin(db).executeSortMergeJoin();
+                } else if (command.equalsIgnoreCase(EQUALITY_QUERY)) {
                     if (usableIndex != null && readYesNo(scanner, "Use index on " + usableIndex.indexedPrefix + "?")) {
                         System.out.println("\nExecuting Index Nested Loop Join (hash index)...");
                         usableIndex.executeIndexEqualityJoin(db);

@@ -52,8 +52,12 @@ Typical path:
 4. Option 1 - Run database manager. Requires step 2. Enter one of:
      SELECT A.Col1, A.Col2, B.Col1, B.Col2 FROM A, B WHERE A.RandomV = B.RandomV
         (hash join; results also written to HashJoinOutput.txt)
+     SELECT A.Col1, A.Col2, B.Col1, B.Col2 FROM A, B WHERE A.RandomV = B.RandomV USING SORT-MERGE JOIN
+        (external sort-merge join; results also written to SortMergeJoinOutput.txt)
      SELECT count(*) FROM A, B WHERE A.RandomV > B.RandomV
         (block-level nested loop join)
+   The `USING SORT-MERGE JOIN` suffix selects sort-merge explicitly. The plain
+   equality query continues to run the hash join (or prompts to use an available index).
    Type BACK (or EXIT / QUIT) to return to the menu.
 
 5. Option 5 - Exit.
